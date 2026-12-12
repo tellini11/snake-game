@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Snake Contributions — tellini11</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background-color: #0d1117;
+      color: #c9d1d9;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 20px;
+    }
+    h1 { font-size: 1.2rem; margin-bottom: 6px; color: #7aa2f7; }
+    p.sub { font-size: 0.85rem; color: #8b949e; margin-bottom: 18px; }
+    .board-wrapper {
+      position: relative;
+      background: #161b22;
+      border: 1px solid #30363d;
+      border-radius: 8px;
+      padding: 16px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+    }
+    .grid {
+      display: grid;
+      grid-template-rows: repeat(7, 14px);
+      grid-auto-flow: column;
+      gap: 3px;
+    }
+    .cell {
+      width: 14px;
+      height: 14px;
+      border-radius: 3px;
+      background-color: #161b22;
+      border: 1px solid rgba(255,255,255,0.04);
+      transition: transform 0.1s ease;
+    }
+    .cell:hover { transform: scale(1.25); z-index: 2; border-color: #7aa2f7; }
+    .lvl-0 { background-color: #161b22; }
+    .lvl-1 { background-color: #0e4429; }
+    .lvl-2 { background-color: #006d32; }
+    .lvl-3 { background-color: #26a641; }
+    .lvl-4 { background-color: #39d353; }
+    .snake { background-color: #7aa2f7 !important; box-shadow: 0 0 6px #7aa2f7; }
+    .snake-head { background-color: #bb9af7 !important; }
+
+    #tooltip {
+      position: fixed;
+      pointer-events: none;
+      background: rgba(22, 27, 34, 0.95);
+      color: #e6edf3;
+      border: 1px solid #30363d;
+      padding: 3px 7px;
+      border-radius: 4px;
+      font-size: 10px;
+      letter-spacing: 0.2px;
+      white-space: nowrap;
+      opacity: 0;
+      transition: opacity 0.1s ease;
+      z-index: 100;
+    }
+    .hud {
+      margin-top: 14px;
+      display: flex;
+      gap: 20px;
+      font-size: 0.85rem;
+      color: #8b949e;
+    }
+    .hud span strong { color: #e6edf3; }
+    button {
+      margin-top: 12px;
+      background: #21262d;
+      color: #c9d1d9;
+      border: 1px solid #30363d;
+      padding: 6px 14px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.8rem;
+    }
+    button:hover { background: #30363d; }
+  </style>
+</head>
+<body>
+  <h1>🐍 Contribution Snake — @tellini11</h1>
+  <p class="sub">Passe o mouse nos quadrados para ver os commits • Use as setas (↑ ↓ ← →) para jogar</p>
+
+  <div class="board-wrapper">
+    <div id="grid" class="grid"></div>
+  </div>
+
+  <div class="hud">
+    <span>Pontos: <strong id="score">0</strong></span>
+    <span>Restantes: <strong id="remaining">0</strong></span>
+  </div>
+  <button onclick="resetGame()">Reiniciar Jogo</button>
+
+  <div id="tooltip"></div>
+
+  <script>
+    const USERNAME = "tellini11";
+    const ROWS = 7;
+    let COLS = 53;
+    let cellsData = [];
+    let snake = [];
+    let dir = { x: 1, y: 0 };
+    let nextDir = { x: 1, y: 0 };
+    let score = 0;
+    let loop = null;
+
+    const gridEl = document.getElementById("grid");
+    const tooltip = document.getElementById("tooltip");
+
+    async function loadContributions() {
+      try {
+        const res = await fetch(`https://github-contributions-api.jogruber.de/v4/${USERNAME}?y=last`);
+        const data = await res.json();
+        const contribs = data.contributions.slice(-371);
+        COLS = Math.ceil(contribs.length / ROWS);
+        cellsData = contribs.map((item, idx) => ({
+          col: Math.floor(idx / ROWS),
+          row: idx % ROWS,
+          date: item.date,
+          count: item.count,
+          level: item.level,
+          eaten: false
+        }));
+      } catch (e) {
+        cellsData = [];
+        for (let c = 0; c < COLS; c++) {
+          for (let r = 0; r < ROWS; r++) {
+            const lvl = Math.random() > 0.7 ? Math.ceil(Math.random() * 4) : 0;
+            cellsData.push({ col: c, row: r, date: "Contribuição", count: lvl, level: lvl, eaten: false });
+          }
+        }
+      }
+      buildGrid();
+      resetGame();
+    }
+
+    function buildGrid() {
+      gridEl.innerHTML = "";
+      cellsData.forEach((cell) => {
+        const div = document.createElement("div");
+        div.className = `cell lvl-${cell.level}`;
+        div.id = `c-${cell.col}-${cell.row}`;
+
+        div.addEventListener("mouseenter", (e) => {
+          const text = cell.count === 1
+            ? `1 contribuição em ${cell.date}`
+            : `${cell.count} contribuições em ${cell.date}`;
+          tooltip.textContent = text;
+          tooltip.style.opacity = "1";
+        });
+
+        div.addEventListener("mousemove", (e) => {
+          tooltip.style.left = `${e.clientX + 10}px`;
+          tooltip.style.top = `${e.clientY - 22}px`;
+        });
+
+        div.addEventListener("mouseleave", () => {
+          tooltip.style.opacity = "0";
+        });
+
+        gridEl.appendChild(div);
+      });
+    }
+
+    function resetGame() {
+      clearInterval(loop);
+      cellsData.forEach(c => c.eaten = false);
+      snake = [{ x: 2, y: 3 }, { x: 1, y: 3 }, { x: 0, y: 3 }];
+      dir = { x: 1, y: 0 };
+      nextDir = { x: 1, y: 0 };
+      score = 0;
+      updateHUD();
+      render();
+      loop = setInterval(step, 130);
+    }
+
+    function step() {
+      dir = nextDir;
+      const head = {
+        x: (snake[0].x + dir.x + COLS) % COLS,
+        y: (snake[0].y + dir.y + ROWS) % ROWS
+      };
+
+      if (snake.some(seg => seg.x === head.x && seg.y === head.y)) {
+        resetGame();
+        return;
+      }
+
+      snake.unshift(head);
+      const target = cellsData.find(c => c.col === head.x && c.row === head.y);
+
+      if (target && target.level > 0 && !target.eaten) {
+        target.eaten = true;
+        score += target.count || 1;
+        updateHUD();
+      } else {
+        snake.pop();
+      }
+      render();
+    }
+
+    function render() {
+      cellsData.forEach(c => {
+        const el = document.getElementById(`c-${c.col}-${c.row}`);
+        if (!el) return;
+        const lvl = c.eaten ? 0 : c.level;
+        el.className = `cell lvl-${lvl}`;
+      });
+
+      snake.forEach((seg, idx) => {
+        const el = document.getElementById(`c-${seg.x}-${seg.y}`);
+        if (el) el.classList.add(idx === 0 ? "snake-head" : "snake");
+      });
+    }
+
+    function updateHUD() {
+      document.getElementById("score").textContent = score;
+      const rem = cellsData.filter(c => c.level > 0 && !c.eaten).length;
+      document.getElementById("remaining").textContent = rem;
+    }
+
+    window.addEventListener("keydown", (e) => {
+      if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key)) e.preventDefault();
+      if (e.key === "ArrowUp" && dir.y !== 1) nextDir = { x: 0, y: -1 };
+      if (e.key === "ArrowDown" && dir.y !== -1) nextDir = { x: 0, y: 1 };
+      if (e.key === "ArrowLeft" && dir.x !== 1) nextDir = { x: -1, y: 0 };
+      if (e.key === "ArrowRight" && dir.x !== -1) nextDir = { x: 1, y: 0 };
+    });
+
+    loadContributions();
+  </script>
+</body>
+</html>
